@@ -124,8 +124,8 @@ def patch_client(**kwargs):
     straight away, which builds a second client.
     """
     targets = (
-        "custom_components.carlo_gavazzi_em300.client_from_config",
-        "custom_components.carlo_gavazzi_em300.config_flow.client_from_config",
+        "custom_components.carlo_gavazzi_em300.async_client_from_config",
+        "custom_components.carlo_gavazzi_em300.config_flow.async_client_from_config",
     )
     with ExitStack() as stack:
         for target in targets:

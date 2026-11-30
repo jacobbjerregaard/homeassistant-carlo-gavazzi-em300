@@ -8,8 +8,8 @@ from em300_api.client import (
     Em300Client,
     Em300SerialClient,
     Em300TcpClient,
-    _validate_serial_port,
     framer_type,
+    validate_serial_port,
 )
 from em300_api.exception import ModbusException, ModbusPortException
 from pymodbus import FramerType
@@ -150,21 +150,23 @@ class TestSerialPortValidation:
     def test_an_existing_port_is_accepted(self, tmp_path):
         port = tmp_path / "ttyUSB0"
         port.touch()
-        _validate_serial_port(str(port))
+        validate_serial_port(str(port))
 
     def test_a_missing_port_is_rejected(self, tmp_path):
         with pytest.raises(ModbusPortException, match="not available"):
-            _validate_serial_port(str(tmp_path / "nope"))
+            validate_serial_port(str(tmp_path / "nope"))
 
-    def test_construction_fails_fast_on_a_missing_port(self, tmp_path):
-        with pytest.raises(ModbusPortException):
-            Em300SerialClient(port=str(tmp_path / "nope"))
+    async def test_construction_leaves_the_port_check_to_the_caller(self, tmp_path):
+        # Construction must run on the event loop, so it may not touch the
+        # filesystem; async_client_from_config checks the port beforehand.
+        client = Em300SerialClient(port=str(tmp_path / "nope"))
+        assert client.client.comm_params.host == str(tmp_path / "nope")
 
     def test_a_windows_port_name_is_rejected_off_windows(self, monkeypatch):
         monkeypatch.setattr("em300_api.client.sys.platform", "win32")
-        _validate_serial_port("COM3")
+        validate_serial_port("COM3")
         with pytest.raises(ModbusPortException, match="Windows"):
-            _validate_serial_port("/dev/ttyUSB0")
+            validate_serial_port("/dev/ttyUSB0")
 
 
 class TestFramerSelection:

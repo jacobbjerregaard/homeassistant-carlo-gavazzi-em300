@@ -136,12 +136,14 @@ class Em300SerialClient(Em300Client):
         unit: int = 1,
         timeout: int = DEFAULT_TIMEOUT,
     ) -> None:
-        """Validate the port and build the pymodbus serial client.
+        """Build the pymodbus serial client.
 
-        :raises ModbusPortException: if the port cannot exist on this platform.
+        This does no I/O, but pymodbus binds the client to the running event
+        loop, so it must be called on that loop. Check the port with
+        :func:`validate_serial_port` first; that one touches the filesystem and
+        belongs in an executor.
         """
         super().__init__(unit=unit)
-        _validate_serial_port(port)
 
         self.client = AsyncModbusSerialClient(
             port=port,
@@ -169,7 +171,9 @@ class Em300TcpClient(Em300Client):
         """Build the pymodbus TCP client.
 
         Gateways differ in whether they expect Modbus TCP framing or RTU
-        frames tunnelled over TCP, so the framer is configurable.
+        frames tunnelled over TCP, so the framer is configurable. pymodbus
+        binds the client to the running event loop, so this must be called on
+        that loop.
         """
         super().__init__(unit=unit)
 
@@ -192,7 +196,7 @@ def framer_type(framer: str) -> FramerType:
     return FramerType.RTU if framer.lower() == "rtu" else FramerType.SOCKET
 
 
-def _validate_serial_port(port: str) -> None:
+def validate_serial_port(port: str) -> None:
     """Reject a serial port that cannot exist on the running platform.
 
     :raises ModbusPortException: if the port name or path is unusable.
