@@ -23,7 +23,7 @@ from homeassistant.helpers import selector
 
 from .api.device import Em300Device, Em300DeviceInfo
 from .api.exception import Em300Exception, ModbusPortException
-from .connection import client_from_config
+from .connection import async_client_from_config
 from .const import (
     BAUDRATE_OPTIONS,
     BYTESIZE_OPTIONS,
@@ -258,7 +258,7 @@ class Em300ConfigFlow(ConfigFlow, domain=DOMAIN):
 
         The connection is always closed again; setup opens its own.
         """
-        client = await self.hass.async_add_executor_job(client_from_config, data)
+        client = await async_client_from_config(self.hass, data)
         device = Em300Device(client)
         try:
             await device.connect()

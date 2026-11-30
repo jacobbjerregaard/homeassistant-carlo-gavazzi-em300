@@ -4,15 +4,21 @@ This is the one place a config key is mapped onto a transport argument, so a
 renamed or mistyped key would silently connect with the wrong settings.
 """
 
+from unittest.mock import patch
+
 import pytest
 from homeassistant.const import CONF_ADDRESS, CONF_HOST, CONF_PORT
 
 from custom_components.carlo_gavazzi_em300.api.client import (
     Em300SerialClient,
     Em300TcpClient,
+    validate_serial_port,
 )
 from custom_components.carlo_gavazzi_em300.api.exception import ModbusPortException
-from custom_components.carlo_gavazzi_em300.connection import client_from_config
+from custom_components.carlo_gavazzi_em300.connection import (
+    async_client_from_config,
+    client_from_config,
+)
 from custom_components.carlo_gavazzi_em300.const import (
     CONF_BAUDRATE,
     CONF_BYTESIZE,
@@ -77,13 +83,14 @@ class TestSerial:
         assert params.parity == "N"
         assert client.unit == 1
 
-    async def test_a_missing_port_is_rejected(self, tmp_path):
+    async def test_a_missing_port_is_rejected(self, hass, tmp_path):
         with pytest.raises(ModbusPortException):
-            client_from_config(
+            await async_client_from_config(
+                hass,
                 {
                     CONF_TRANSPORT: Transport.SERIAL,
                     CONF_SERIAL_PORT: str(tmp_path / "nope"),
-                }
+                },
             )
 
 
@@ -114,3 +121,43 @@ class TestTcp:
             {CONF_TRANSPORT: Transport.TCP, CONF_HOST: "192.0.2.10"}
         )
         assert client.client.comm_params.port == DEFAULT_TCP_PORT
+
+
+class TestBuiltOnTheEventLoop:
+    """The path setup and the config flow take, with real pymodbus clients.
+
+    pymodbus looks up the running event loop when a client is constructed.
+    0.1.1 built the client in the executor, which has no loop, so every setup
+    failed with "no running event loop" (issue #1). The other tests here call
+    client_from_config directly on the loop and the integration tests patch it
+    out, so neither could catch that.
+    """
+
+    async def test_a_tcp_client_is_built(self, hass):
+        client = await async_client_from_config(
+            hass,
+            {
+                CONF_TRANSPORT: Transport.TCP,
+                CONF_HOST: "192.0.2.10",
+                CONF_FRAMER: "rtu",
+            },
+        )
+        assert isinstance(client, Em300TcpClient)
+
+    async def test_a_serial_client_is_built(self, hass, serial_port):
+        client = await async_client_from_config(
+            hass, {CONF_TRANSPORT: Transport.SERIAL, CONF_SERIAL_PORT: serial_port}
+        )
+        assert isinstance(client, Em300SerialClient)
+
+    async def test_the_serial_port_is_checked_in_the_executor(self, hass, serial_port):
+        # The check touches the filesystem, so it must stay off the loop.
+        with patch.object(
+            hass, "async_add_executor_job", wraps=hass.async_add_executor_job
+        ) as executor:
+            await async_client_from_config(
+                hass,
+                {CONF_TRANSPORT: Transport.SERIAL, CONF_SERIAL_PORT: serial_port},
+            )
+
+        executor.assert_called_once_with(validate_serial_port, serial_port)

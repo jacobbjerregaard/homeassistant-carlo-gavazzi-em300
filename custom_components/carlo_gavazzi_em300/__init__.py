@@ -11,7 +11,7 @@ from homeassistant.exceptions import ConfigEntryNotReady
 from .api.device import Em300Device, Em300DeviceInfo
 from .api.exception import Em300Exception
 from .api.models import series_from_value
-from .connection import client_from_config
+from .connection import async_client_from_config
 from .const import CONF_SERIES, DEFAULT_SCAN_INTERVAL, PLATFORMS
 from .coordinator import Em300ConfigEntry, Em300Coordinator, Em300RuntimeData
 
@@ -21,9 +21,7 @@ _LOGGER = logging.getLogger(__name__)
 async def async_setup_entry(hass: HomeAssistant, entry: Em300ConfigEntry) -> bool:
     """Set up an EM/ET300 meter from a config entry."""
     try:
-        # Validating a serial port touches the filesystem, so build the
-        # client in the executor rather than blocking the event loop.
-        client = await hass.async_add_executor_job(client_from_config, dict(entry.data))
+        client = await async_client_from_config(hass, dict(entry.data))
     except Em300Exception as err:
         # Typically a serial port that is not there right now; worth retrying
         # in case the adapter is plugged back in.

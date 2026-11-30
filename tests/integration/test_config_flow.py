@@ -1,5 +1,7 @@
 """Config and options flow."""
 
+from unittest.mock import AsyncMock, patch
+
 import pytest
 from homeassistant.config_entries import SOURCE_USER
 from homeassistant.const import CONF_ADDRESS, CONF_HOST, CONF_PORT, CONF_SCAN_INTERVAL
@@ -312,6 +314,25 @@ async def test_a_connection_that_never_answers_is_reported(hass):
         form = await start_flow(hass, "serial")
         result = await hass.config_entries.flow.async_configure(
             form["flow_id"], SERIAL_INPUT
+        )
+
+    assert result["errors"] == {"base": "cannot_connect"}
+
+
+async def test_a_real_tcp_client_is_built_on_the_event_loop(hass):
+    """Regression for issue #1: "Unknown error occurred" on every TCP setup.
+
+    Client construction is left unpatched so pymodbus runs for real; only the
+    connect is stubbed out. In 0.1.1 the client was built in the executor and
+    pymodbus raised "no running event loop" before ever reaching the meter.
+    """
+    with patch(
+        "custom_components.carlo_gavazzi_em300.api.client.Em300Client.connect",
+        AsyncMock(side_effect=ModbusException("refused")),
+    ):
+        form = await start_flow(hass, "tcp")
+        result = await hass.config_entries.flow.async_configure(
+            form["flow_id"], {**TCP_INPUT, CONF_FRAMER: "rtu"}
         )
 
     assert result["errors"] == {"base": "cannot_connect"}
