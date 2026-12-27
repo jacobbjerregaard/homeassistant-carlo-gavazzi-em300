@@ -14,7 +14,7 @@
     "pymodbus"
   ],
   "requirements": [
-    "pymodbus[serial]>=3.8.3"
+    "pymodbus[serial]>=3.10.0"
   ],
   "version": "0.1.2"
 }

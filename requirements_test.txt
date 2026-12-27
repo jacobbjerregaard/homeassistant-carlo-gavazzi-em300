@@ -2,6 +2,8 @@
 pytest>=8.0
 pytest-asyncio>=0.23
 # The serial extra pulls in pyserial, which AsyncModbusSerialClient needs
-# at construction time; pymodbus itself declares no dependencies.
-pymodbus[serial]>=3.8.3
+# at construction time; pymodbus itself declares no dependencies. The floor
+# matches manifest.json -- the client passes device_id= to pymodbus, a
+# keyword 3.10 introduced (earlier releases spell it slave=).
+pymodbus[serial]>=3.10.0
 coverage>=7.0

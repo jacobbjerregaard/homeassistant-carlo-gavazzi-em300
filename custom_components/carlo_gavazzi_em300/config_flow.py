@@ -23,6 +23,7 @@ from homeassistant.helpers import selector
 
 from .api.device import Em300Device, Em300DeviceInfo
 from .api.exception import Em300Exception, ModbusPortException
+from .api.models import Series, series_from_value
 from .connection import async_client_from_config
 from .const import (
     BAUDRATE_OPTIONS,
@@ -235,7 +236,7 @@ class Em300ConfigFlow(ConfigFlow, domain=DOMAIN):
         data = {CONF_TRANSPORT: transport, **user_input}
 
         try:
-            info = await self._async_probe(data)
+            info = await self._async_probe(data, self._stored_series())
         except ModbusPortException as err:
             _LOGGER.debug("Serial port rejected: %s", err)
             errors = {"base": "invalid_port"}
@@ -253,18 +254,34 @@ class Em300ConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
-    async def _async_probe(self, data: dict[str, Any]) -> Em300DeviceInfo:
+    async def _async_probe(
+        self, data: dict[str, Any], fallback_series: Series | None = None
+    ) -> Em300DeviceInfo:
         """Connect to the meter described by ``data`` and identify it.
 
         The connection is always closed again; setup opens its own.
+        ``fallback_series`` is the series the entry remembers from an earlier
+        setup, so a reconfigure whose identification read fails cannot forget
+        it and widen the register set on the next reload.
         """
         client = await async_client_from_config(self.hass, data)
         device = Em300Device(client)
         try:
             await device.connect()
-            return await device.identify()
+            return await device.identify(fallback_series=fallback_series)
         finally:
             device.close()
+
+    def _stored_series(self) -> Series | None:
+        """Return the series the entry being reconfigured remembers, if any.
+
+        Only a reconfigure has an entry to remember from; a fresh flow gets
+        ``None``, exactly as before. An unparseable stored value parses to
+        ``None`` too, which ``identify`` treats as "not identified".
+        """
+        if self.source != SOURCE_RECONFIGURE:
+            return None
+        return series_from_value(self._get_reconfigure_entry().data.get(CONF_SERIES))
 
     async def _async_create_entry(
         self, data: dict[str, Any], info: Em300DeviceInfo

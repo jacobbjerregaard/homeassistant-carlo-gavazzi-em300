@@ -7,12 +7,14 @@ from homeassistant.helpers import entity_registry as er
 
 from custom_components.carlo_gavazzi_em300.const import (
     CONF_SERIAL_PORT,
+    CONF_SERIES,
     CONF_TRANSPORT,
     Transport,
 )
 
 from .conftest import TEST_PORT, TEST_SERIAL, FakeTransport, patch_client
 from .test_config_flow import SERIAL_INPUT, TCP_INPUT
+from .test_identity_cache import UnidentifiableMeter
 
 
 async def start_reconfigure(hass, config_entry, step: str):
@@ -169,6 +171,32 @@ class TestEntityContinuity:
 
         assert config_entry.unique_id == TEST_SERIAL
         assert {e.entity_id for e in registry.entities.values()} == before
+
+
+class TestSeriesIsRemembered:
+    """A reconfigure must not forget the series an earlier setup identified."""
+
+    async def test_a_failed_identification_keeps_the_stored_series(
+        self, hass, config_entry, mock_client
+    ):
+        hass.config_entries.async_update_entry(
+            config_entry, data={**config_entry.data, CONF_SERIES: "EM340"}
+        )
+
+        form = await start_reconfigure(hass, config_entry, "serial")
+        with patch_client(return_value=UnidentifiableMeter()):
+            result = await hass.config_entries.flow.async_configure(
+                form["flow_id"], SERIAL_INPUT
+            )
+            await hass.async_block_till_done()
+
+        assert result["type"] is FlowResultType.ABORT
+        assert result["reason"] == "reconfigure_successful"
+        # The probe could not read the identification code. Without handing it
+        # the stored series as the fallback it would identify as None, and the
+        # reconfigure would write that over the answer the entry already had --
+        # widening the register set on the next reload.
+        assert config_entry.data[CONF_SERIES] == "EM340"
 
 
 @pytest.fixture
