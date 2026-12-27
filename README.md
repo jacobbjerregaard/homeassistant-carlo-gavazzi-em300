@@ -67,7 +67,7 @@ The integration is in the HACS default store.
 Copy `custom_components/carlo_gavazzi_em300` into your Home Assistant
 `config/custom_components/` directory and restart.
 
-Requires Home Assistant 2025.3 or newer.
+Requires Home Assistant 2025.9 or newer.
 
 ## Entities
 

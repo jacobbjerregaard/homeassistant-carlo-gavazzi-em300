@@ -4,7 +4,7 @@
 
 [tool.ruff]
 # Deliberately below the interpreter CI runs on: hacs.json claims support back
-# to HA 2025.3, and targeting a newer Python makes `ruff format` emit syntax
+# to HA 2025.9, and targeting a newer Python makes `ruff format` emit syntax
 # that older interpreters reject.
 target-version = "py313"
 line-length = 88
